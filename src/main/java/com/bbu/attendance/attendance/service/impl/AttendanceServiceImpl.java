@@ -7,6 +7,7 @@ import com.bbu.attendance.attendance.entity.AttendanceSession;
 import com.bbu.attendance.attendance.repository.AttendanceRepository;
 import com.bbu.attendance.attendance.repository.AttendanceSessionRepository;
 import com.bbu.attendance.attendance.service.AttendanceService;
+import com.bbu.attendance.clazz.repository.ClassStudentRepository;
 import com.bbu.attendance.common.exception.InvalidQrException;
 import com.bbu.attendance.common.exception.QrExpiredException;
 import com.bbu.attendance.common.util.GeoUtils;
@@ -21,11 +22,13 @@ import com.bbu.attendance.room.entity.Room;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,6 +47,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final UserRepository userRepository;
     private final DeviceRepository deviceRepository;
     private final AttendanceSessionRepository sessionRepository;
+    private final ClassStudentRepository classStudentRepository;
 
     @Value("${app.qr.validity-seconds:15}")
     private int validitySeconds;
@@ -62,20 +66,22 @@ public class AttendanceServiceImpl implements AttendanceService {
             QrNonceService qrNonceService,
             @Autowired(required = false) UserRepository userRepository,
             @Autowired(required = false) DeviceRepository deviceRepository,
-            @Autowired(required = false) AttendanceSessionRepository sessionRepository) {
+            @Autowired(required = false) AttendanceSessionRepository sessionRepository,
+            @Autowired(required = false) ClassStudentRepository classStudentRepository) {
         this.attendanceRepository = attendanceRepository;
         this.qrCryptoService = qrCryptoService;
         this.qrNonceService = qrNonceService;
         this.userRepository = userRepository;
         this.deviceRepository = deviceRepository;
         this.sessionRepository = sessionRepository;
+        this.classStudentRepository = classStudentRepository;
     }
 
     public AttendanceServiceImpl(
             AttendanceRepository attendanceRepository,
             QrCryptoService qrCryptoService,
             QrNonceService qrNonceService) {
-        this(attendanceRepository, qrCryptoService, qrNonceService, null, null, null);
+        this(attendanceRepository, qrCryptoService, qrNonceService, null, null, null, null);
     }
 
     @Override
@@ -94,7 +100,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         // ជំហានទី ២៖ Decode QR Payload & ផ្ទៀងផ្ទាត់ Session
         DynamicQrPayload payload = qrCryptoService.decodePayloadFromString(request.getQrToken());
-        if (!payload.getSessionId().equals(request.getSessionId())) {
+        if (payload == null || payload.getSessionId() == null || !payload.getSessionId().equals(request.getSessionId())) {
             throw new InvalidQrException("កូដ QR នេះមិនត្រូវគ្នានឹង Session ថ្នាក់រៀនបច្ចុប្បន្នឡើយ!");
         }
 
@@ -126,11 +132,16 @@ public class AttendanceServiceImpl implements AttendanceService {
         BigDecimal targetLat = DEFAULT_ROOM_LAT;
         BigDecimal targetLon = DEFAULT_ROOM_LON;
         BigDecimal targetRadius = DEFAULT_ROOM_RADIUS;
+        AttendanceSession session = null;
         if (sessionRepository != null) {
-            AttendanceSession session = sessionRepository.findWithDetailsById(request.getSessionId())
+            session = sessionRepository.findWithDetailsById(request.getSessionId())
                     .orElseThrow(() -> new IllegalArgumentException("រកមិនឃើញ Session លេខ " + request.getSessionId() + " ក្នុងប្រព័ន្ធឡើយ!"));
             if (!"ACTIVE".equalsIgnoreCase(session.getStatus())) {
                 throw new IllegalStateException("Session នេះត្រូវបានបិទរួចហើយ មិនអាចកត់វត្តមានបានទៀតទេ!");
+            }
+            if (classStudentRepository != null && session.getClassEntity() != null
+                    && !classStudentRepository.existsByClassEntityIdAndStudentId(session.getClassEntity().getId(), studentId)) {
+                throw new AccessDeniedException("អ្នកមិនទាន់បានចុះឈ្មោះចូលរៀនក្នុងថ្នាក់នេះឡើយ!");
             }
             Room room = session.getRoom();
             if (room != null && room.getLatitude() != null && room.getLongitude() != null) {
@@ -154,6 +165,9 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         // ជំហានទី ៧៖ Anti-Proxy Device UUID Verification (ត្រូវគ្នានឹងទូរស័ព្ទដែលបាន Bind)
         if (deviceRepository != null) {
+            if (request.getDeviceUuid() == null || request.getDeviceUuid().isBlank()) {
+                throw new IllegalArgumentException("Device UUID មិនអាចទទេបានឡើយ!");
+            }
             Device boundDevice = deviceRepository.findByUserIdAndIsActiveTrue(studentId)
                     .orElseThrow(() -> new RuntimeException("សូមចងភ្ជាប់ឧបករណ៍ទូរស័ព្ទ (Bind Device) ជាមុនសិនមុនពេលស្កេនវត្តមាន!"));
             if (!boundDevice.getDeviceUuid().equalsIgnoreCase(request.getDeviceUuid().trim())) {
@@ -164,6 +178,15 @@ public class AttendanceServiceImpl implements AttendanceService {
         // ជំហានទី ៨៖ Redis Nonce Per-Student Atomic Burn (ដំណាក់កាលចុងក្រោយមុន Save ដើម្បីកុំឱ្យអស់ Nonce បើបរាជ័យ GPS/Device)
         String studentKey = (studentUsername != null && !studentUsername.isBlank()) ? studentUsername : String.valueOf(studentId);
         qrNonceService.validateAndConsumeNonceForStudent(payload.getNonce(), studentKey, effectiveValidity + clockSkewSeconds);
+
+        // គណនាស្ថានភាព PRESENT ឬ LATE ដោយផ្អែកលើ startTime និង lateThresholdMinutes
+        String attendanceStatus = "PRESENT";
+        if (session != null && session.getStartTime() != null) {
+            int lateMinutes = session.getLateThresholdMinutes() != null ? session.getLateThresholdMinutes() : 15;
+            if (OffsetDateTime.now().isAfter(session.getStartTime().plusMinutes(lateMinutes))) {
+                attendanceStatus = "LATE";
+            }
+        }
 
         // ជំហានទី ៩ & ១០៖ បង្កើត និងរក្សាទុកកំណត់ត្រាវត្តមានផ្លូវការ & ឆ្លើយតប
         AttendanceRecord record = AttendanceRecord.builder()
@@ -176,7 +199,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                 .distanceMeters(distance)
                 .ipAddress(clientIp)
                 .verificationMethod("MULTI_FACTOR_DYNAMIC_QR_GPS_DEVICE")
-                .status("PRESENT")
+                .status(attendanceStatus)
                 .build();
 
         AttendanceRecord saved = attendanceRepository.save(record);

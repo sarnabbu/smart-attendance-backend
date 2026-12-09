@@ -26,7 +26,7 @@ public class AuditLog {
     @Column(name = "user_id")
     private Long userId;
 
-    @Column(name = "username", length = 100)
+    @Column(name = "username", length = 150)
     private String username;
 
     @Column(name = "action", nullable = false, length = 100)

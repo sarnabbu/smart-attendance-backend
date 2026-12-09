@@ -27,7 +27,8 @@ public class ClassServiceImpl implements ClassService {
     @Override
     @Transactional
     public ClassResponse createClass(ClassCreateRequest request, String teacherEmail) {
-        User teacher = userRepository.findByEmail(teacherEmail)
+        User teacher = userRepository.findByIdentifier(teacherEmail)
+                .or(() -> userRepository.findByEmail(teacherEmail))
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនីគ្រូបង្រៀន!"));
 
         String normalizedCode = request.code().toUpperCase().trim();
@@ -72,6 +73,10 @@ public class ClassServiceImpl implements ClassService {
             throw new RuntimeException("អ្នកបានចុះឈ្មោះក្នុងថ្នាក់នេះរួចរាល់ហើយ!");
         }
 
+        if (clazz.getMaxStudents() != null && classStudentRepository.countByClassEntityId(clazz.getId()) >= clazz.getMaxStudents()) {
+            throw new IllegalStateException("ថ្នាក់រៀននេះមានសិស្សពេញចំនួនកំណត់ (" + clazz.getMaxStudents() + " នាក់) ហើយ!");
+        }
+
         ClassStudent cs = ClassStudent.builder()
                 .classEntity(clazz)
                 .student(student)
@@ -84,7 +89,8 @@ public class ClassServiceImpl implements ClassService {
     @Override
     @Transactional(readOnly = true)
     public List<ClassResponse> getMyClasses(String teacherEmail) {
-        User teacher = userRepository.findByEmail(teacherEmail)
+        User teacher = userRepository.findByIdentifier(teacherEmail)
+                .or(() -> userRepository.findByEmail(teacherEmail))
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនី!"));
         return classRepository.findByTeacherId(teacher.getId()).stream()
                 .map(this::mapToResponse)
@@ -105,7 +111,8 @@ public class ClassServiceImpl implements ClassService {
     @Override
     @Transactional
     public ClassResponse toggleInviteOpen(Long classId, String requesterEmail) {
-        User requester = userRepository.findByEmail(requesterEmail)
+        User requester = userRepository.findByIdentifier(requesterEmail)
+                .or(() -> userRepository.findByEmail(requesterEmail))
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនី!"));
         ClassEntity clazz = classRepository.findById(classId)
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញថ្នាក់រៀន!"));
@@ -123,7 +130,8 @@ public class ClassServiceImpl implements ClassService {
     @Override
     @Transactional(readOnly = true)
     public List<EnrolledStudentResponse> getStudentsInClass(Long classId, String requesterEmail) {
-        User requester = userRepository.findByEmail(requesterEmail)
+        User requester = userRepository.findByIdentifier(requesterEmail)
+                .or(() -> userRepository.findByEmail(requesterEmail))
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនី!"));
         ClassEntity clazz = classRepository.findById(classId)
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញថ្នាក់រៀន!"));

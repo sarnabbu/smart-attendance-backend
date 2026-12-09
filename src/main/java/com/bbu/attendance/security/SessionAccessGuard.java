@@ -18,8 +18,8 @@ public class SessionAccessGuard {
         AttendanceSession session = sessionRepository.findWithDetailsById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("រកមិនឃើញ Session លេខ " + sessionId + " ក្នុងប្រព័ន្ធឡើយ!"));
 
-        if (authentication == null) {
-            return session;
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new AccessDeniedException("សូមចូលប្រើប្រាស់គណនីជាមុនសិន!");
         }
 
         boolean isAdmin = authentication.getAuthorities().stream()

@@ -32,12 +32,13 @@ public class RoomServiceImpl implements RoomService {
     @Override
     @Transactional
     public RoomResponse createRoom(RoomRequest request) {
-        if (roomRepository.existsByRoomCode(request.roomCode())) {
-            throw new RuntimeException("បន្ទប់លេខ " + request.roomCode() + " មានរួចហើយក្នុងប្រព័ន្ធ!");
+        String normalizedCode = request.roomCode().toUpperCase().trim();
+        if (roomRepository.existsByRoomCode(normalizedCode)) {
+            throw new RuntimeException("បន្ទប់លេខ " + normalizedCode + " មានរួចហើយក្នុងប្រព័ន្ធ!");
         }
 
         Room room = Room.builder()
-                .roomCode(request.roomCode().toUpperCase().trim())
+                .roomCode(normalizedCode)
                 .buildingName(request.buildingName().trim())
                 .floorNumber(request.floorNumber())
                 .latitude(request.latitude())

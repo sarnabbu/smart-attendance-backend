@@ -48,8 +48,17 @@ public class DeviceServiceImpl implements DeviceService {
 
         // 2. ពិនិត្យមើលថាតើទូរស័ព្ទនេះត្រូវបានសិស្សផ្សេងចងភ្ជាប់រួចហើយឬនៅ (1 Phone cannot be shared by multiple students)
         Optional<Device> deviceWithUuid = deviceRepository.findByDeviceUuid(reqUuid);
-        if (deviceWithUuid.isPresent() && deviceWithUuid.get().getIsActive()) {
-            throw new RuntimeException("ទូរស័ព្ទនេះត្រូវបានចុះឈ្មោះដោយសិស្សផ្សេងរួចហើយ! មិនអាចប្រើទូរស័ព្ទរួមគ្នាបានឡើយ");
+        if (deviceWithUuid.isPresent()) {
+            Device existingDevice = deviceWithUuid.get();
+            if (Boolean.TRUE.equals(existingDevice.getIsActive())) {
+                throw new RuntimeException("ទូរស័ព្ទនេះត្រូវបានចុះឈ្មោះដោយសិស្សផ្សេងរួចហើយ! មិនអាចប្រើទូរស័ព្ទរួមគ្នាបានឡើយ");
+            }
+            // បើធ្លាប់ត្រូវបាន Reset (isActive = false) ឱ្យ Reactivate & Reassign ជៀសវាង Duplicate Key Constraint
+            existingDevice.setUser(user);
+            existingDevice.setDeviceName(request.deviceName().trim());
+            existingDevice.setPlatform(request.platform().toUpperCase().trim());
+            existingDevice.setIsActive(true);
+            return mapToResponse(deviceRepository.save(existingDevice));
         }
 
         Device newDevice = Device.builder()
@@ -87,6 +96,7 @@ public class DeviceServiceImpl implements DeviceService {
         deviceRepository.save(device);
     }
 
+    @Transactional
     public void resetDevice(Long deviceId, Authentication authentication) {
         Device device = deviceRepository.findById(deviceId)
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញទិន្នន័យ Device!"));
@@ -105,9 +115,13 @@ public class DeviceServiceImpl implements DeviceService {
         deviceRepository.save(device);
     }
 
+    @Transactional
     public void resetDeviceByStudentId(Long studentId, Authentication authentication) {
         assertCanManageStudent(studentId, authentication);
-        resetDeviceByStudentId(studentId);
+        Device device = deviceRepository.findByUserIdAndIsActiveTrue(studentId)
+                .orElseThrow(() -> new RuntimeException("រកមិនឃើញទិន្នន័យ Device របស់សិស្សនេះ!"));
+        device.setIsActive(false);
+        deviceRepository.save(device);
     }
 
     private void assertCanManageStudent(Long studentId, Authentication authentication) {

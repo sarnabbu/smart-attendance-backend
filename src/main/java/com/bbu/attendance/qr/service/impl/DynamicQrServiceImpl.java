@@ -122,7 +122,7 @@ public class DynamicQrServiceImpl implements DynamicQrService {
         DynamicQrPayload payload = qrCryptoService.decodePayloadFromString(request.getQrToken());
 
         // 1. Check Session matching
-        if (!payload.getSessionId().equals(request.getSessionId())) {
+        if (payload == null || payload.getSessionId() == null || !payload.getSessionId().equals(request.getSessionId())) {
             throw new InvalidQrException("QR Code belongs to a different class session");
         }
 

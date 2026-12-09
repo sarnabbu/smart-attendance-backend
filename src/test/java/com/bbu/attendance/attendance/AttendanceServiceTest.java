@@ -3,26 +3,34 @@ package com.bbu.attendance.attendance;
 import com.bbu.attendance.attendance.dto.AttendanceCheckInRequest;
 import com.bbu.attendance.attendance.dto.AttendanceCheckInResponse;
 import com.bbu.attendance.attendance.entity.AttendanceRecord;
+import com.bbu.attendance.attendance.entity.AttendanceSession;
 import com.bbu.attendance.attendance.repository.AttendanceRepository;
+import com.bbu.attendance.attendance.repository.AttendanceSessionRepository;
 import com.bbu.attendance.attendance.service.AttendanceService;
 import com.bbu.attendance.attendance.service.impl.AttendanceServiceImpl;
+import com.bbu.attendance.clazz.entity.ClassEntity;
+import com.bbu.attendance.clazz.repository.ClassStudentRepository;
 import com.bbu.attendance.common.exception.InvalidQrException;
 import com.bbu.attendance.common.exception.QrExpiredException;
 import com.bbu.attendance.qr.dto.DynamicQrPayload;
 import com.bbu.attendance.qr.service.QrCryptoService;
 import com.bbu.attendance.qr.service.QrNonceService;
+import com.bbu.attendance.room.entity.Room;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -301,5 +309,83 @@ class AttendanceServiceTest {
 
         verify(qrNonceService, never()).validateAndConsumeNonceForStudent(anyString(), anyString(), anyLong());
         verify(attendanceRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("9. checkInStudent when student is NOT enrolled in class should throw AccessDeniedException")
+    void testCheckInStudent_notEnrolled_shouldThrowAccessDenied() {
+        AttendanceSessionRepository sessionRepo = mock(AttendanceSessionRepository.class);
+        ClassStudentRepository classStudentRepo = mock(ClassStudentRepository.class);
+        AttendanceServiceImpl fullService = new AttendanceServiceImpl(
+                attendanceRepository, qrCryptoService, qrNonceService,
+                null, null, sessionRepo, classStudentRepo);
+        ReflectionTestUtils.setField(fullService, "validitySeconds", 15);
+        ReflectionTestUtils.setField(fullService, "clockSkewSeconds", 2);
+
+        Long sessionId = 101L;
+        AttendanceSession session = AttendanceSession.builder()
+                .id(sessionId)
+                .status("ACTIVE")
+                .classEntity(ClassEntity.builder().id(10L).code("CS-301").build())
+                .room(Room.builder().latitude(ROOM_LAT).longitude(ROOM_LON).geofenceRadius(new BigDecimal("40.00")).build())
+                .build();
+
+        AttendanceCheckInRequest request = AttendanceCheckInRequest.builder()
+                .sessionId(sessionId).qrToken("tok").deviceUuid("dev-1")
+                .latitude(ROOM_LAT).longitude(ROOM_LON).build();
+        DynamicQrPayload payload = DynamicQrPayload.builder()
+                .sessionId(sessionId).timestamp(Instant.now().getEpochSecond()).nonce("n1").build();
+
+        when(qrCryptoService.decodePayloadFromString("tok")).thenReturn(payload);
+        when(qrCryptoService.verifySignature(payload)).thenReturn(true);
+        when(sessionRepo.findWithDetailsById(sessionId)).thenReturn(Optional.of(session));
+        when(classStudentRepo.existsByClassEntityIdAndStudentId(10L, 1L)).thenReturn(false);
+
+        assertThrows(AccessDeniedException.class,
+                () -> fullService.checkInStudent(request, "student", "127.0.0.1"));
+        verify(qrNonceService, never()).validateAndConsumeNonceForStudent(anyString(), anyString(), anyLong());
+    }
+
+    @Test
+    @DisplayName("10. checkInStudent after lateThresholdMinutes should record LATE status")
+    void testCheckInStudent_afterLateThreshold_shouldRecordLate() {
+        AttendanceSessionRepository sessionRepo = mock(AttendanceSessionRepository.class);
+        ClassStudentRepository classStudentRepo = mock(ClassStudentRepository.class);
+        AttendanceServiceImpl fullService = new AttendanceServiceImpl(
+                attendanceRepository, qrCryptoService, qrNonceService,
+                null, null, sessionRepo, classStudentRepo);
+        ReflectionTestUtils.setField(fullService, "validitySeconds", 15);
+        ReflectionTestUtils.setField(fullService, "clockSkewSeconds", 2);
+
+        Long sessionId = 101L;
+        AttendanceSession session = AttendanceSession.builder()
+                .id(sessionId)
+                .status("ACTIVE")
+                .startTime(OffsetDateTime.now().minusMinutes(25))
+                .lateThresholdMinutes(15)
+                .classEntity(ClassEntity.builder().id(10L).code("CS-301").build())
+                .room(Room.builder().latitude(ROOM_LAT).longitude(ROOM_LON).geofenceRadius(new BigDecimal("40.00")).build())
+                .build();
+
+        AttendanceCheckInRequest request = AttendanceCheckInRequest.builder()
+                .sessionId(sessionId).qrToken("tok").deviceUuid("dev-1")
+                .latitude(ROOM_LAT).longitude(ROOM_LON).build();
+        DynamicQrPayload payload = DynamicQrPayload.builder()
+                .sessionId(sessionId).timestamp(Instant.now().getEpochSecond()).nonce("n2").build();
+
+        when(qrCryptoService.decodePayloadFromString("tok")).thenReturn(payload);
+        when(qrCryptoService.verifySignature(payload)).thenReturn(true);
+        when(sessionRepo.findWithDetailsById(sessionId)).thenReturn(Optional.of(session));
+        when(classStudentRepo.existsByClassEntityIdAndStudentId(10L, 1L)).thenReturn(true);
+        when(attendanceRepository.existsBySessionIdAndStudentId(sessionId, 1L)).thenReturn(false);
+        when(attendanceRepository.save(any(AttendanceRecord.class))).thenAnswer(inv -> {
+            AttendanceRecord r = inv.getArgument(0);
+            r.setId(99L);
+            r.setVerifiedAt(LocalDateTime.now());
+            return r;
+        });
+
+        AttendanceCheckInResponse response = fullService.checkInStudent(request, "student", "127.0.0.1");
+        assertEquals("LATE", response.getStatus());
     }
 }

@@ -33,21 +33,40 @@ public class UserServiceImpl implements UserService {
     private final ClassStudentRepository classStudentRepository;
 
     @Override
+    @Transactional
     public UserResponse createUser(UserRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
-            throw new RuntimeException("Email already in use");
+        String email = (request.email() != null && !request.email().isBlank())
+                ? request.email().toLowerCase().trim() : null;
+        String phone = (request.phone() != null && !request.phone().isBlank())
+                ? request.phone().trim() : null;
+        String studentCode = (request.studentCode() != null && !request.studentCode().isBlank())
+                ? request.studentCode().trim().toUpperCase() : null;
+        String employeeCode = (request.employeeCode() != null && !request.employeeCode().isBlank())
+                ? request.employeeCode().trim().toUpperCase() : null;
+
+        if (email == null && phone == null && studentCode == null && employeeCode == null) {
+            throw new IllegalArgumentException("សូមបញ្ចូល Email, លេខទូរស័ព្ទ, ឬកូដសម្គាល់យ៉ាងតិចមួយ!");
+        }
+        if (email != null && userRepository.existsByEmail(email)) {
+            throw new IllegalArgumentException("Email នេះត្រូវបានចុះឈ្មោះរួចហើយ!");
+        }
+        if (phone != null && userRepository.existsByPhone(phone)) {
+            throw new IllegalArgumentException("លេខទូរស័ព្ទនេះត្រូវបានចុះឈ្មោះរួចហើយ!");
+        }
+        if (studentCode != null && userRepository.existsByStudentCode(studentCode)) {
+            throw new IllegalArgumentException("លេខកូដសម្គាល់សិស្សនេះមានរួចហើយ!");
         }
 
         Role role = roleRepository.findById(request.roleId())
-                .orElseThrow(() -> new RuntimeException("Role not found"));
+                .orElseThrow(() -> new IllegalArgumentException("Role not found"));
 
         User user = User.builder()
-                .name(request.name())
-                .email(request.email())
-                .phone(request.phone())
-                .studentCode(request.studentCode())
-                .employeeCode(request.employeeCode())
-                .passwordHash(passwordEncoder.encode(request.password())) // Hash the password
+                .name(request.name().trim())
+                .email(email)
+                .phone(phone)
+                .studentCode(studentCode)
+                .employeeCode(employeeCode)
+                .passwordHash(passwordEncoder.encode(request.password()))
                 .role(role)
                 .status("ACTIVE")
                 .build();
@@ -89,7 +108,8 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public List<StudentDirectoryResponse> getStudentsDirectory(String query, String requesterEmail) {
-        User requester = userRepository.findByEmail(requesterEmail)
+        User requester = userRepository.findByIdentifier(requesterEmail)
+                .or(() -> userRepository.findByEmail(requesterEmail))
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនីអ្នកប្រើប្រាស់!"));
         String roleName = requester.getRole().getName();
         String normalizedQuery = (query == null || query.isBlank()) ? null : query.trim().toLowerCase();

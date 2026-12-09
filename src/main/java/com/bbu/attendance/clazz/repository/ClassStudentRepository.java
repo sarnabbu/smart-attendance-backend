@@ -13,6 +13,8 @@ public interface ClassStudentRepository extends JpaRepository<ClassStudent, Long
 
     boolean existsByClassEntityTeacherIdAndStudentId(Long teacherId, Long studentId);
 
+    long countByClassEntityId(Long classId);
+
     @Query("SELECT cs FROM ClassStudent cs JOIN FETCH cs.student WHERE cs.classEntity.id = :classId")
     List<ClassStudent> findByClassEntityId(Long classId);
 

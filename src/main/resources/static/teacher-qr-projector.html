@@ -50,8 +50,12 @@
         const urlParams = new URLSearchParams(window.location.search);
         const sessionId = Number(urlParams.get('sessionId')) || 1;
         const requestedTtl = urlParams.get('ttlSeconds') ? Number(urlParams.get('ttlSeconds')) : null;
-        if (urlParams.get('token')) {
-            localStorage.setItem('bbu_jwt_token', urlParams.get('token'));
+        if (window.location.hash && window.location.hash.startsWith('#token=')) {
+            const hashToken = decodeURIComponent(window.location.hash.substring('#token='.length));
+            if (hashToken) {
+                localStorage.setItem('bbu_jwt_token', hashToken);
+            }
+            history.replaceState(null, '', window.location.pathname + window.location.search);
         }
         const authToken = localStorage.getItem('bbu_jwt_token') || '';
         const authHeaders = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
@@ -61,6 +65,8 @@
         const timerText = document.getElementById('timerText');
         const timerBar = document.getElementById('timerBar');
         const qrImage = document.getElementById('qrImage');
+        const classNameEl = document.getElementById('className');
+        const roomCodeEl = document.getElementById('roomCode');
         const liveRosterList = document.getElementById('liveRosterList');
 
         function escapeHtml(str) {
@@ -84,6 +90,12 @@
                 const data = await res.json();
                 if (data.status === 200 || data.success) {
                     const payload = data.data || data;
+                    if (payload.className && classNameEl) {
+                        classNameEl.textContent = payload.className;
+                    }
+                    if (payload.roomCode && roomCodeEl) {
+                        roomCodeEl.textContent = 'Room: ' + payload.roomCode;
+                    }
                     if (payload.qrBase64Image) {
                         qrImage.src = payload.qrBase64Image;
                     }
@@ -107,7 +119,8 @@
                         const dev = rawDev ? escapeHtml(rawDev.length > 8 && !rawDev.endsWith('...') ? rawDev.substring(0, 8) + '...' : rawDev) : 'N/A';
                         const time = item.verifiedAt ? escapeHtml(item.verifiedAt.substring(11, 19)) : '';
                         const safeUser = escapeHtml(item.studentUsername);
-                        return `<li class="roster-item"><span class="badge-present">PRESENT</span> <strong>${safeUser}</strong> (${dev}) - ${time}</li>`;
+                        const safeStatus = escapeHtml(item.status || 'PRESENT');
+                        return `<li class="roster-item"><span class="badge-present">${safeStatus}</span> <strong>${safeUser}</strong> (${dev}) - ${time}</li>`;
                     }).join('');
                 }
             } catch (err) {

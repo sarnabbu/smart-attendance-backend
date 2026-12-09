@@ -5,7 +5,7 @@
 
 -- 1. ROLES TABLE
 CREATE TABLE IF NOT EXISTS roles (
-    id SERIAL PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
     name VARCHAR(50) UNIQUE NOT NULL, -- 'STUDENT', 'TEACHER', 'ADMIN'
     description TEXT
 );
@@ -43,14 +43,16 @@ CREATE TABLE IF NOT EXISTS devices (
 
 -- 4. ROOMS TABLE (Geofence & Multi-floor)
 CREATE TABLE IF NOT EXISTS rooms (
-    id SERIAL PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
     room_code VARCHAR(50) UNIQUE NOT NULL,
     building_name VARCHAR(100) NOT NULL,
     floor_number INT NOT NULL DEFAULT 1,
     latitude DECIMAL(10, 8) NOT NULL,
     longitude DECIMAL(11, 8) NOT NULL,
     geofence_radius DECIMAL(5, 2) DEFAULT 40.00 CHECK (geofence_radius BETWEEN 5.00 AND 1000.00),
-    status VARCHAR(30) DEFAULT 'ACTIVE'
+    status VARCHAR(30) DEFAULT 'ACTIVE',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 5. CLASSES TABLE (with Invite Code)
@@ -83,7 +85,7 @@ CREATE TABLE IF NOT EXISTS class_students (
 CREATE TABLE IF NOT EXISTS class_schedules (
     id BIGSERIAL PRIMARY KEY,
     class_id BIGINT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
-    room_id INT NOT NULL REFERENCES rooms(id),
+    room_id BIGINT NOT NULL REFERENCES rooms(id),
     day_of_week INT NOT NULL CHECK (day_of_week BETWEEN 1 AND 7), -- 1: Monday, 7: Sunday
     start_time TIME NOT NULL,
     end_time TIME NOT NULL,
@@ -96,7 +98,7 @@ CREATE TABLE IF NOT EXISTS attendance_sessions (
     id BIGSERIAL PRIMARY KEY,
     class_id BIGINT NOT NULL REFERENCES classes(id),
     teacher_id BIGINT NOT NULL REFERENCES users(id),
-    room_id INT NOT NULL REFERENCES rooms(id),
+    room_id BIGINT NOT NULL REFERENCES rooms(id),
     schedule_id BIGINT REFERENCES class_schedules(id),
     session_date DATE NOT NULL,
     start_time TIMESTAMP WITH TIME ZONE NOT NULL,
@@ -181,7 +183,7 @@ CREATE TABLE IF NOT EXISTS attendance_disputes (
 CREATE TABLE IF NOT EXISTS audit_logs (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT REFERENCES users(id),
-    username VARCHAR(100),
+    username VARCHAR(150),
     action VARCHAR(100) NOT NULL,
     details TEXT,
     ip_address VARCHAR(50),
