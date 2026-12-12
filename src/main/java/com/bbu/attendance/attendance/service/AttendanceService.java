@@ -21,4 +21,9 @@ public interface AttendanceService {
      * ទាញយកបញ្ជីវត្តមាននិស្សិតទាំងអស់ក្នុង Session នីមួយៗ
      */
     List<AttendanceRecord> getSessionRoster(Long sessionId);
+
+    /**
+     * ទាញយកប្រវត្តិវត្តមានផ្ទាល់ខ្លួនរបស់និស្សិត
+     */
+    List<AttendanceRecord> getStudentHistory(String studentUsername);
 }

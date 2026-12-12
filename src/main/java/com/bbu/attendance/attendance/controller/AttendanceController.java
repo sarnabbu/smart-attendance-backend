@@ -5,7 +5,7 @@ import com.bbu.attendance.attendance.dto.AttendanceCheckInResponse;
 import com.bbu.attendance.attendance.entity.AttendanceRecord;
 import com.bbu.attendance.attendance.service.AttendanceService;
 import com.bbu.attendance.audit.service.AuditLogService;
-import com.bbu.attendance.common.dto.ApiResponse;
+import com.bbu.attendance.dto.ApiResponse;
 import com.bbu.attendance.security.SessionAccessGuard;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -44,6 +44,13 @@ public class AttendanceController {
                 "Session=" + request.getSessionId() + ", Distance=" + String.format("%.1fm", response.getDistanceMeters()),
                 clientIp, System.currentTimeMillis() - start, "SUCCESS");
         return ResponseEntity.ok(ApiResponse.success("វត្តមានត្រូវបានកត់ត្រាជោគជ័យ ១០០%", response));
+    }
+
+    @GetMapping("/my-history")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<ApiResponse<List<AttendanceRecord>>> getMyAttendanceHistory(Authentication authentication) {
+        List<AttendanceRecord> history = attendanceService.getStudentHistory(authentication.getName());
+        return ResponseEntity.ok(ApiResponse.success("ទាញយកប្រវត្តិវត្តមានផ្ទាល់ខ្លួនបានជោគជ័យ!", history));
     }
 
     @GetMapping("/session/{sessionId}/roster")

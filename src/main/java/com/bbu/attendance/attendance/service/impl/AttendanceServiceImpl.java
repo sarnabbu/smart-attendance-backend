@@ -220,4 +220,16 @@ public class AttendanceServiceImpl implements AttendanceService {
     public List<AttendanceRecord> getSessionRoster(Long sessionId) {
         return attendanceRepository.findBySessionIdOrderByVerifiedAtDesc(sessionId);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AttendanceRecord> getStudentHistory(String studentUsername) {
+        if (userRepository == null) {
+            return List.of();
+        }
+        User student = userRepository.findByIdentifier(studentUsername)
+                .or(() -> userRepository.findByEmail(studentUsername))
+                .orElseThrow(() -> new IllegalArgumentException("រកមិនឃើញគណនីនិស្សិតក្នុងប្រព័ន្ធឡើយ!"));
+        return attendanceRepository.findByStudentIdOrderByVerifiedAtDesc(student.getId());
+    }
 }

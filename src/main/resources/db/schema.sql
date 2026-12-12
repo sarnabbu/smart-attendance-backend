@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS roles (
 -- 2. USERS TABLE
 CREATE TABLE IF NOT EXISTS users (
     id BIGSERIAL PRIMARY KEY,
-    role_id INT NOT NULL REFERENCES roles(id),
+    role_id BIGINT NOT NULL REFERENCES roles(id),
     student_code VARCHAR(50) UNIQUE,
     employee_code VARCHAR(50) UNIQUE,
     name VARCHAR(150) NOT NULL,

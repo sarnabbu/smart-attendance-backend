@@ -10,5 +10,6 @@ import java.util.List;
 public interface AttendanceRepository extends JpaRepository<AttendanceRecord, Long> {
     boolean existsBySessionIdAndStudentId(Long sessionId, Long studentId);
     List<AttendanceRecord> findBySessionIdOrderByVerifiedAtDesc(Long sessionId);
+    List<AttendanceRecord> findByStudentIdOrderByVerifiedAtDesc(Long studentId);
     long countBySessionId(Long sessionId);
 }
