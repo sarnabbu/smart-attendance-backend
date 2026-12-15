@@ -28,6 +28,16 @@ public class JwtService {
         return extractClaim(token, Claims::getSubject);
     }
 
+    public Long extractUserId(String token) {
+        return extractClaim(token, claims -> {
+            Object raw = claims.get("userId");
+            if (raw instanceof Number number) {
+                return number.longValue();
+            }
+            return null;
+        });
+    }
+
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
         final Claims claims = extractAllClaims(token);
         return claimsResolver.apply(claims);
@@ -56,7 +66,26 @@ public class JwtService {
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
         final String username = extractUsername(token);
-        return (username.equals(userDetails.getUsername())) && !isTokenExpired(token);
+        return (username != null && username.equalsIgnoreCase(userDetails.getUsername())) && !isTokenExpired(token);
+    }
+
+    public boolean isTokenValid(String token, User user) {
+        if (user == null || isTokenExpired(token)) {
+            return false;
+        }
+        Long tokenUserId = extractUserId(token);
+        if (tokenUserId != null && user.getId() != null) {
+            return tokenUserId.equals(user.getId());
+        }
+        String sub = extractUsername(token);
+        if (sub == null) {
+            return false;
+        }
+        return sub.equalsIgnoreCase(user.resolvePrincipal())
+                || (user.getEmail() != null && sub.equalsIgnoreCase(user.getEmail()))
+                || (user.getStudentCode() != null && sub.equalsIgnoreCase(user.getStudentCode()))
+                || (user.getPhone() != null && sub.equals(user.getPhone()))
+                || (user.getEmployeeCode() != null && sub.equalsIgnoreCase(user.getEmployeeCode()));
     }
 
     private boolean isTokenExpired(String token) {

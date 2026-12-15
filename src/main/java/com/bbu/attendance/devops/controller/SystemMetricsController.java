@@ -1,9 +1,14 @@
 package com.bbu.attendance.devops.controller;
 
+import com.bbu.attendance.attendance.repository.AttendanceSessionRepository;
 import com.bbu.attendance.dto.ApiResponse;
+import com.bbu.attendance.repository.UserRepository;
 import com.zaxxer.hikari.HikariDataSource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,6 +29,12 @@ public class SystemMetricsController {
 
     private final DataSource dataSource;
     private final JdbcTemplate jdbcTemplate;
+    @Autowired(required = false)
+    private StringRedisTemplate redisTemplate;
+    @Autowired(required = false)
+    private UserRepository userRepository;
+    @Autowired(required = false)
+    private AttendanceSessionRepository sessionRepository;
 
     @GetMapping("/metrics")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getSystemMetrics() {
@@ -69,6 +80,33 @@ public class SystemMetricsController {
         dbHealth.put("databaseStatus", queryResult != null && queryResult == 1 ? "ONLINE" : "UNHEALTHY");
         dbHealth.put("dbPingLatencyMs", dbLatencyMs);
         metrics.put("database", dbHealth);
+
+        // 4. Redis Nonce Cache Latency Ping
+        Map<String, Object> redisHealth = new LinkedHashMap<>();
+        if (redisTemplate != null && redisTemplate.getConnectionFactory() != null) {
+            long rStart = System.currentTimeMillis();
+            try (RedisConnection conn = redisTemplate.getConnectionFactory().getConnection()) {
+                String pong = conn.ping();
+                redisHealth.put("redisStatus", "PONG".equalsIgnoreCase(pong) ? "ONLINE" : "UNHEALTHY");
+                redisHealth.put("redisPingLatencyMs", System.currentTimeMillis() - rStart);
+            } catch (Exception ex) {
+                redisHealth.put("redisStatus", "OFFLINE");
+                redisHealth.put("error", ex.getMessage());
+            }
+        } else {
+            redisHealth.put("redisStatus", "UNCONFIGURED");
+        }
+        metrics.put("redis", redisHealth);
+
+        // 5. Entity Summary Counts for Admin Dashboard Cards
+        Map<String, Object> counts = new LinkedHashMap<>();
+        if (userRepository != null) {
+            counts.put("totalUsers", userRepository.count());
+        }
+        if (sessionRepository != null) {
+            counts.put("totalSessions", sessionRepository.count());
+        }
+        metrics.put("counts", counts);
 
         log.info("📊 [SystemMetrics] JVM Used: {}MB | DB Latency: {}ms", usedMemory, dbLatencyMs);
 

@@ -89,10 +89,13 @@ public class ClassServiceImpl implements ClassService {
     @Override
     @Transactional(readOnly = true)
     public List<ClassResponse> getMyClasses(String teacherEmail) {
-        User teacher = userRepository.findByIdentifier(teacherEmail)
+        User requester = userRepository.findByIdentifier(teacherEmail)
                 .or(() -> userRepository.findByEmail(teacherEmail))
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនី!"));
-        return classRepository.findByTeacherId(teacher.getId()).stream()
+        List<ClassEntity> classes = "ADMIN".equals(requester.getRole().getName())
+                ? classRepository.findAllWithTeacher()
+                : classRepository.findByTeacherId(requester.getId());
+        return classes.stream()
                 .map(this::mapToResponse)
                 .toList();
     }

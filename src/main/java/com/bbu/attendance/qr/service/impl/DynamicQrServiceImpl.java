@@ -72,6 +72,9 @@ public class DynamicQrServiceImpl implements DynamicQrService {
             if (!"ACTIVE".equalsIgnoreCase(session.getStatus())) {
                 throw new IllegalStateException("Session នេះត្រូវបានបិទរួចហើយ មិនអាចបង្កើត QR បានទេ!");
             }
+            if (session.getEndTime() != null && java.time.OffsetDateTime.now().isAfter(session.getEndTime())) {
+                throw new IllegalStateException("Session នេះបានផុតម៉ោងកំណត់ហើយ មិនអាចបង្កើត QR បានទៀតទេ!");
+            }
             if (session.getClassEntity() != null && session.getClassEntity().getCode() != null) {
                 courseCode = session.getClassEntity().getCode();
             }

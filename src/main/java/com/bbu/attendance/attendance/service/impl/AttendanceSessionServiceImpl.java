@@ -49,6 +49,9 @@ public class AttendanceSessionServiceImpl implements AttendanceSessionService {
         }
 
         OffsetDateTime now = OffsetDateTime.now();
+        if (request.endTime() != null && !request.endTime().isAfter(now)) {
+            throw new IllegalArgumentException("ម៉ោងបញ្ចប់ Session (endTime) ត្រូវតែធំជាងម៉ោងបច្ចុប្បន្ន!");
+        }
         AttendanceSession session = AttendanceSession.builder()
                 .classEntity(clazz)
                 .teacher(clazz.getTeacher())

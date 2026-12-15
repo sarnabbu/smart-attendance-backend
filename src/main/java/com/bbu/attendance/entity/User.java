@@ -73,6 +73,9 @@ public class User {
         if (studentCode != null && !studentCode.isBlank()) {
             return studentCode;
         }
-        return phone;
+        if (phone != null && !phone.isBlank()) {
+            return phone;
+        }
+        return employeeCode;
     }
 }

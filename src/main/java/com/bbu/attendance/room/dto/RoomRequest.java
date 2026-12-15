@@ -10,6 +10,7 @@ package com.bbu.attendance.room.dto;
  * - បន្ថែម Jakarta Validations: @NotBlank roomCode, @NotBlank buildingName, @NotNull floorNumber, @NotNull latitude, @NotNull longitude, @NotNull radiusMeters
  * - យោងតាម៖ ជំពូកទី ៤ នៃ WEEK_2_FULL_CODE_REFERENCE.md
  */
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -36,6 +37,7 @@ public record RoomRequest(
     @DecimalMax(value = "180.0", message = "Longitude ត្រូវនៅចន្លោះ -180 ដល់ 180")
     BigDecimal longitude,
 
+    @JsonAlias({"radiusMeters", "radius"})
     @DecimalMin(value = "5.00", message = "Geofence radius ត្រូវមានយ៉ាងតិច 5.00 ម៉ែត្រ")
     @DecimalMax(value = "1000.00", message = "Geofence radius មិនអាចលើសពី 1000.00 ម៉ែត្រ")
     BigDecimal geofenceRadius

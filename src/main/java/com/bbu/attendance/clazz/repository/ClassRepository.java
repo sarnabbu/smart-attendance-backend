@@ -15,6 +15,9 @@ public interface ClassRepository extends JpaRepository<ClassEntity, Long> {
     boolean existsByCode(String code);
     boolean existsByInviteCode(String inviteCode);
 
-    @Query("SELECT c FROM ClassEntity c JOIN FETCH c.teacher WHERE c.teacher.id = :teacherId")
+    @Query("SELECT c FROM ClassEntity c JOIN FETCH c.teacher WHERE c.teacher.id = :teacherId ORDER BY c.createdAt DESC")
     List<ClassEntity> findByTeacherId(Long teacherId);
+
+    @Query("SELECT c FROM ClassEntity c JOIN FETCH c.teacher ORDER BY c.createdAt DESC")
+    List<ClassEntity> findAllWithTeacher();
 }

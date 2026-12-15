@@ -17,22 +17,26 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
 
-    @Override
-    public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
-        User user = userRepository.findByIdentifier(identifier)
+    public User loadDomainUser(String identifier) throws UsernameNotFoundException {
+        return userRepository.findByIdentifier(identifier)
                 .orElseThrow(() -> new UsernameNotFoundException("រកមិនឃើញអ្នកប្រើប្រាស់: " + identifier));
+    }
 
-        // ពិនិត្យមើលស្ថានភាពគណនី (Status: ACTIVE / SUSPENDED / INACTIVE)
+    public UserDetails toUserDetails(User user) {
         boolean isEnabled = "ACTIVE".equalsIgnoreCase(user.getStatus());
-
         return new org.springframework.security.core.userdetails.User(
                 user.resolvePrincipal(),
                 user.getPasswordHash(),
                 isEnabled,
-                true, // accountNonExpired
-                true, // credentialsNonExpired
-                true, // accountNonLocked
+                true,
+                true,
+                true,
                 Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + user.getRole().getName()))
         );
+    }
+
+    @Override
+    public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
+        return toUserDetails(loadDomainUser(identifier));
     }
 }

@@ -56,6 +56,9 @@ public class UserServiceImpl implements UserService {
         if (studentCode != null && userRepository.existsByStudentCode(studentCode)) {
             throw new IllegalArgumentException("លេខកូដសម្គាល់សិស្សនេះមានរួចហើយ!");
         }
+        if (employeeCode != null && userRepository.existsByEmployeeCode(employeeCode)) {
+            throw new IllegalArgumentException("អត្តលេខបុគ្គលិកនេះមានរួចហើយ!");
+        }
 
         Role role = roleRepository.findById(request.roleId())
                 .orElseThrow(() -> new IllegalArgumentException("Role not found"));
@@ -162,9 +165,13 @@ public class UserServiceImpl implements UserService {
         if (normalizedQuery == null) {
             return true;
         }
+        String compactQuery = normalizedQuery.replace(" ", "");
         return (student.getName() != null && student.getName().toLowerCase().contains(normalizedQuery))
                 || (student.getStudentCode() != null && student.getStudentCode().toLowerCase().contains(normalizedQuery))
-                || (student.getEmail() != null && student.getEmail().toLowerCase().contains(normalizedQuery));
+                || (student.getEmail() != null && student.getEmail().toLowerCase().contains(normalizedQuery))
+                || (student.getPhone() != null && student.getPhone().replace(" ", "").toLowerCase().contains(compactQuery))
+                || (student.getMajor() != null && student.getMajor().toLowerCase().contains(normalizedQuery))
+                || (student.getFaculty() != null && student.getFaculty().toLowerCase().contains(normalizedQuery));
     }
 
     private StudentDirectoryResponse.EnrolledClassSummary toClassSummary(ClassStudent cs) {

@@ -139,6 +139,9 @@ public class AttendanceServiceImpl implements AttendanceService {
             if (!"ACTIVE".equalsIgnoreCase(session.getStatus())) {
                 throw new IllegalStateException("Session នេះត្រូវបានបិទរួចហើយ មិនអាចកត់វត្តមានបានទៀតទេ!");
             }
+            if (session.getEndTime() != null && OffsetDateTime.now().isAfter(session.getEndTime())) {
+                throw new IllegalStateException("Session នេះបានផុតម៉ោងកំណត់ហើយ មិនអាចកត់វត្តមានបានទៀតទេ!");
+            }
             if (classStudentRepository != null && session.getClassEntity() != null
                     && !classStudentRepository.existsByClassEntityIdAndStudentId(session.getClassEntity().getId(), studentId)) {
                 throw new AccessDeniedException("អ្នកមិនទាន់បានចុះឈ្មោះចូលរៀនក្នុងថ្នាក់នេះឡើយ!");

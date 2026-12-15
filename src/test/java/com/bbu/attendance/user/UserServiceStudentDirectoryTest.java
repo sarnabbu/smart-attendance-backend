@@ -124,4 +124,27 @@ class UserServiceStudentDirectoryTest {
         assertThrows(AccessDeniedException.class, () ->
                 userService.getStudentsDirectory(null, "sokha@bbu.edu.kh"));
     }
+
+    @Test
+    @DisplayName("5. Search query should match phone-only temporary students by phone or major")
+    void testGetStudentsDirectory_searchByPhoneOrMajor_shouldMatchTemporaryStudent() {
+        User tempStudent = User.builder()
+                .id(50L)
+                .name("Sovann Temporary")
+                .phone("098 112 233")
+                .major("Information Technology")
+                .status("ACTIVE")
+                .build();
+        when(userRepository.findByEmail("teachera@bbu.edu.kh")).thenReturn(Optional.of(teacherA));
+        when(classStudentRepository.findByTeacherId(teacherA.getId())).thenReturn(List.of(
+                ClassStudent.builder().classEntity(classA).student(tempStudent).status("ENROLLED").build()
+        ));
+
+        List<StudentDirectoryResponse> byPhone = userService.getStudentsDirectory("098112233", "teachera@bbu.edu.kh");
+        List<StudentDirectoryResponse> byMajor = userService.getStudentsDirectory("information tech", "teachera@bbu.edu.kh");
+
+        assertEquals(1, byPhone.size());
+        assertEquals("Sovann Temporary", byPhone.get(0).name());
+        assertEquals(1, byMajor.size());
+    }
 }
